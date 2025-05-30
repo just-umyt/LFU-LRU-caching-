@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"homework_4/internal/controller"
 	"homework_4/internal/datasource/cache"
 	"homework_4/pkg"
@@ -12,15 +13,23 @@ import (
 	"time"
 )
 
+const (
+	port            string = ":8081"
+	capacity        int    = 2
+	headerTimeOut          = 10 * time.Second
+	shutdownTimeOut        = 1 * time.Second
+)
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	// TODO: net/http handler get and set
 	mux := http.NewServeMux()
 
 	newLru := pkg.NewLRUCache()
+	newLru.Capacity = capacity
 	// newLfu := pkg.NewLFUCache()
+	// newLfu.Capacity = 3
 	newCache := cache.NewClient(newLru)
 	cl := controller.NewClient(newCache)
 
@@ -28,23 +37,28 @@ func main() {
 	mux.HandleFunc("POST /cache/set", cl.Set)
 
 	server := http.Server{
-		Addr:    ":8080",
-		Handler: mux,
+		Addr:              port,
+		Handler:           mux,
+		ReadHeaderTimeout: headerTimeOut,
 	}
 
 	go func() {
-		log.Fatal(server.ListenAndServe())
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("listen and server: %v", err)
+		}
 	}()
 
-	log.Printf("Listen & serve at port %s", ":8080")
+	log.Printf("Listen & serve at port %s", port)
 	<-ctx.Done()
 
-	log.Println("shutting down server gracefully")
+	log.Println("shutting down server gracefully...")
 
-	shutdown, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeOut)
 	defer cancel()
 
 	if err := server.Shutdown(shutdown); err != nil {
-		log.Println(err)
+		log.Printf("shutdown: %v\n", err)
+	} else {
+		log.Println("shutdown succes")
 	}
 }

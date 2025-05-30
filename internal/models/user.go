@@ -1,11 +1,12 @@
 package models
 
 type User struct {
-	Key   string `form:"key"`
-	Value string `form:"value"`
+	Key     string `json:"key"`
+	Value   any    `json:"value"`
+	Counter int    `json:"counter"`
 }
 
 type UserRequest struct {
-	Key   string `json:"key"`
-	Value string `json:"value"`
+	Key   string `form:"key"`
+	Value any    `form:"value"`
 }

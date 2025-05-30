@@ -6,9 +6,7 @@ import (
 	"homework_4/internal/datasource"
 	"homework_4/internal/models"
 	"homework_4/internal/utils"
-	"log"
 	"net/http"
-	"time"
 )
 
 type Client struct {
@@ -22,10 +20,10 @@ func NewClient(source datasource.Datasource) *Client {
 // TODO: http handler and server
 
 func (c *Client) Get(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	key := r.URL.Query().Get("key")
-
 	w.Header().Set("Content-Type", "application/json")
+	ctx := r.Context()
+
+	key := r.URL.Query().Get("key")
 
 	if len(key) < 1 {
 		utils.Error(w, errors.New("key is empty"), http.StatusNotFound)
@@ -40,15 +38,7 @@ func (c *Client) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	str, ok := data.(string)
-	if !ok {
-		utils.Error(w, errors.New("fail convert any to string"), http.StatusInternalServerError)
-		log.Println("fail convert any to string, ", time.Now())
-
-		return
-	}
-
-	utils.SuccesResponse(w, str)
+	utils.SuccesResponse(w, data)
 }
 
 func (c *Client) Set(w http.ResponseWriter, r *http.Request) {
@@ -62,7 +52,7 @@ func (c *Client) Set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if len(reqBody.Key) < 1 && len(reqBody.Value) < 1 {
+	if len(reqBody.Key) < 1 && reqBody.Value == nil {
 		utils.Error(w, errors.New("key or value is emtpty"), http.StatusBadRequest)
 
 		return
@@ -76,3 +66,7 @@ func (c *Client) Set(w http.ResponseWriter, r *http.Request) {
 
 	utils.SuccesResponse(w, reqBody)
 }
+
+// ["LRUCache, capacity=2", "put, [1, 1]", "put, [2,2]", "get=1", "put, [3,3]", "get=2", "put, [4,4]", "get=1", "get=3", "get=4"]
+
+// Expected result: [null, null, 1, null, not found, null, not found, 3, 4]
