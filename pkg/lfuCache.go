@@ -1,102 +1,145 @@
 package pkg
 
 import (
+	"container/list"
 	"context"
 	"errors"
-	"fmt"
 	"homework_4/internal/models"
-	"slices"
 	"sync"
 )
 
 type LFUCache struct {
-	Capacity int
-	elements []models.User
-	mu       sync.Mutex
+	capacity     int
+	list         map[int]*list.List
+	elements     map[string]*list.Element
+	frequency    map[string]int
+	minFrequency int
+	mu           sync.Mutex
 }
 
 func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
-	//TODO implement me
 	ch := make(chan struct{}, 1)
-
-	var val any
+	var err error
 
 	c.mu.Lock()
-	for i, u := range c.elements {
-		if u.Key == key {
-			val = u.Value
 
-			c.elements[i].Counter++
+	var res *models.User
+
+	elem, exist := c.elements[key]
+	if exist {
+		freq := c.frequency[key]
+
+		c.frequency[key]++
+
+		c.list[freq].Remove(elem)
+
+		l, ok := c.list[freq+1]
+		if !ok {
+			newList := list.New()
+			c.list[freq+1] = newList
+			l = newList
+		}
+
+		l.PushFront(elem)
+
+		minFreq := c.frequency[key]
+		for _, e := range c.frequency {
+			if e < minFreq {
+				minFreq = e
+			}
+		}
+		c.minFrequency = minFreq
+
+		res, ok = elem.Value.(*models.User)
+		if !ok {
+			res = nil
+			err = errors.New("failed to convert any to User{}")
 		}
 	}
+
 	c.mu.Unlock()
 
-	fmt.Println(c.elements)
 	ch <- struct{}{}
 
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-ch:
-		if val == nil {
-			return nil, errors.New("not found")
+		if exist {
+			return res.Value, err
 		}
 
-		return val, nil
+		return nil, errors.New("not found")
 	}
 }
 
 func (c *LFUCache) Set(ctx context.Context, key string, value any) error {
-	//TODO implement me
 	ch := make(chan struct{}, 1)
-
-	newUser := models.User{
-		Key:     key,
-		Value:   value,
-		Counter: 1,
-	}
+	var err error
 
 	c.mu.Lock()
-	if c.Capacity > len(c.elements) {
-		i, cont := contains(c.elements, key)
-		if cont {
-			c.elements[i].Value = value
-			c.elements[i].Counter = 1
-		} else {
-			c.elements = append([]models.User{newUser}, c.elements...)
+
+	elem, ok := c.elements[key]
+	if ok {
+		user, ok := elem.Value.(*models.User)
+		if !ok {
+			err = errors.New("failed to convert any to User{}")
 		}
-	} else {
-		ind := min(c.elements)
-		c.elements = slices.Delete(c.elements, ind, ind+1)
-		c.elements = append([]models.User{newUser}, c.elements...)
+		user.Value = value
+		freq := c.frequency[key]
+		c.list[freq].Remove(elem)
+		c.list[freq+1].PushFront(elem)
+
+		minFreq := c.frequency[key]
+		for _, e := range c.frequency {
+			if e < minFreq {
+				minFreq = e
+			}
+		}
+		c.minFrequency = minFreq
 	}
+
+	if len(c.elements) >= c.capacity {
+		old := c.list[c.minFrequency].Back()
+		if old != nil {
+			c.list[c.minFrequency].Remove(old)
+			delete(c.list, c.minFrequency)
+			user, ok := old.Value.(*models.User)
+
+			if !ok {
+				err = errors.New("failed to convert any to User{}")
+			}
+
+			delete(c.frequency, user.Key)
+			delete(c.elements, user.Key)
+		}
+	}
+
+	newList := list.New()
+	c.list[1] = newList
+
+	newElem := newList.PushFront(&models.User{Key: key, Value: value})
+	c.elements[key] = newElem
+	c.frequency[key] = 1
+
 	c.mu.Unlock()
 
-	fmt.Println(c.elements)
 	ch <- struct{}{}
 
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-ch:
-		return nil
+		return err
 	}
 }
 
-func NewLFUCache() *LFUCache {
-	return &LFUCache{}
-}
-
-func min(list []models.User) int {
-	var ind int
-	min := list[0].Counter
-
-	for i, u := range list {
-		if min >= u.Counter {
-			ind = i
-			min = u.Counter
-		}
+func NewLFUCache(cap int) *LFUCache {
+	return &LFUCache{
+		capacity:     cap,
+		list:         make(map[int]*list.List),
+		elements:     make(map[string]*list.Element),
+		frequency:    make(map[string]int),
+		minFrequency: 1,
 	}
-
-	return ind
 }

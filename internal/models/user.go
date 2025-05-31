@@ -1,9 +1,8 @@
 package models
 
 type User struct {
-	Key     string `json:"key"`
-	Value   any    `json:"value"`
-	Counter int    `json:"counter"`
+	Key   string `json:"key"`
+	Value any    `json:"value"`
 }
 
 type UserRequest struct {

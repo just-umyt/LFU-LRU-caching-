@@ -1,6 +1,7 @@
 package pkg
 
 import (
+	"container/list"
 	"context"
 	"errors"
 	"homework_4/internal/models"
@@ -8,26 +9,25 @@ import (
 )
 
 type LRUCache struct {
-	Capacity int
-	elements []models.User
+	capacity int
+	elements map[string]*list.Element
+	lists    *list.List
 	mu       sync.Mutex
 }
 
 func (c *LRUCache) Get(ctx context.Context, key string) (any, error) {
-	//TODO implement me
 	ch := make(chan struct{}, 1)
-
-	var val any
+	var err error
 
 	c.mu.Lock()
-	for i, u := range c.elements {
-		if u.Key == key {
-			val = u.Value
 
-			firstEl := c.elements[0]
-			c.elements[0], c.elements[i] = u, firstEl
-		}
+	elem, exist := c.elements[key]
+
+	user, ok := elem.Value.(*models.User)
+	if !ok {
+		err = errors.New("failed to convert any to User{}")
 	}
+
 	c.mu.Unlock()
 
 	ch <- struct{}{}
@@ -36,35 +36,47 @@ func (c *LRUCache) Get(ctx context.Context, key string) (any, error) {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-ch:
-		if val == nil {
-			return nil, errors.New("not found")
+		if exist {
+			c.lists.MoveToFront(elem)
+
+			return user.Value, err
 		}
 
-		return val, nil
+		return nil, errors.New("not found")
 	}
 }
 
 func (c *LRUCache) Set(ctx context.Context, key string, value any) error {
-	//TODO implement me
 	ch := make(chan struct{}, 1)
-
-	newUser := models.User{
-		Key:   key,
-		Value: value,
-	}
+	var err error
 
 	c.mu.Lock()
-	if c.Capacity > len(c.elements) {
-		i, cont := contains(c.elements, key)
-		if cont {
-			c.elements[i].Value = value
-		} else {
-			c.elements = append([]models.User{newUser}, c.elements...)
+
+	if elem, exist := c.elements[key]; exist {
+		user, ok := elem.Value.(*models.User)
+		if !ok {
+			err = errors.New("failed to convert any to User{}")
 		}
-	} else {
-		c.elements = c.elements[:len(c.elements)-1]
-		c.elements = append([]models.User{newUser}, c.elements...)
+		user.Value = value
+
+		c.lists.MoveToFront(elem)
 	}
+
+	if len(c.elements) >= c.capacity {
+		old := c.lists.Back()
+		if old != nil {
+			user, ok := old.Value.(*models.User)
+			if !ok {
+				err = errors.New("failed to convert any to User{}")
+			}
+
+			delete(c.elements, user.Key)
+			c.lists.Remove(old)
+		}
+	}
+
+	newElem := c.lists.PushFront(&models.User{Key: key, Value: value})
+	c.elements[key] = newElem
 	c.mu.Unlock()
 
 	ch <- struct{}{}
@@ -73,20 +85,14 @@ func (c *LRUCache) Set(ctx context.Context, key string, value any) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-ch:
-		return nil
+		return err
 	}
 }
 
-func NewLRUCache() *LRUCache {
-	return &LRUCache{}
-}
-
-func contains(list []models.User, key string) (int, bool) {
-	for i, e := range list {
-		if key == e.Key {
-			return i, true
-		}
+func NewLRUCache(cap int) *LRUCache {
+	return &LRUCache{
+		capacity: cap,
+		elements: make(map[string]*list.Element),
+		lists:    list.New(),
 	}
-
-	return -1, false
 }

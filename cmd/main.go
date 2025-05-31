@@ -26,14 +26,12 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	newLru := pkg.NewLRUCache()
-	newLru.Capacity = capacity
-	// newLfu := pkg.NewLFUCache()
-	// newLfu.Capacity = 3
-	newCache := cache.NewClient(newLru)
+	// newLru := pkg.NewLRUCache(capacity)
+	newLfu := pkg.NewLFUCache(capacity)
+	newCache := cache.NewClient(newLfu)
 	cl := controller.NewClient(newCache)
 
-	mux.HandleFunc("GET /cache/get", cl.Get)
+	mux.HandleFunc("GET /cache/{key}", cl.Get)
 	mux.HandleFunc("POST /cache/set", cl.Set)
 
 	server := http.Server{

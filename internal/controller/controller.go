@@ -17,13 +17,11 @@ func NewClient(source datasource.Datasource) *Client {
 	return &Client{source: source}
 }
 
-// TODO: http handler and server
-
 func (c *Client) Get(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	ctx := r.Context()
 
-	key := r.URL.Query().Get("key")
+	key := r.PathValue("key")
 
 	if len(key) < 1 {
 		utils.Error(w, errors.New("key is empty"), http.StatusNotFound)
@@ -43,6 +41,7 @@ func (c *Client) Get(w http.ResponseWriter, r *http.Request) {
 
 func (c *Client) Set(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	ctx := r.Context()
 
 	var reqBody models.UserRequest
 
@@ -58,7 +57,7 @@ func (c *Client) Set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err = c.source.Set(r.Context(), reqBody.Key, reqBody.Value); err != nil {
+	if err = c.source.Set(ctx, reqBody.Key, reqBody.Value); err != nil {
 		utils.Error(w, err, http.StatusBadRequest)
 
 		return
