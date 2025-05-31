@@ -15,7 +15,7 @@ import (
 
 const (
 	port            string = ":8081"
-	capacity        int    = 2
+	capacity        int    = 3
 	headerTimeOut          = 10 * time.Second
 	shutdownTimeOut        = 1 * time.Second
 )

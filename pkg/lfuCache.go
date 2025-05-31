@@ -4,7 +4,6 @@ import (
 	"container/list"
 	"context"
 	"errors"
-	"fmt"
 	"homework_4/internal/models"
 	"homework_4/internal/utils"
 	"sync"
@@ -58,7 +57,6 @@ func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
 
 	c.mu.Unlock()
 
-	fmt.Println()
 	ch <- struct{}{}
 
 	select {
@@ -114,10 +112,10 @@ func (c *LFUCache) Set(ctx context.Context, key string, value any) error {
 	newElem := c.list[1].PushFront(&models.User{Key: key, Value: value})
 	c.elements[key] = newElem
 	c.frequency[key] = 1
+	c.minFrequency = 1
 
 	c.mu.Unlock()
 
-	fmt.Println()
 	ch <- struct{}{}
 
 	select {
