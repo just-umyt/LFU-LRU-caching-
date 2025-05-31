@@ -4,7 +4,9 @@ import (
 	"container/list"
 	"context"
 	"errors"
+	"fmt"
 	"homework_4/internal/models"
+	"homework_4/internal/utils"
 	"sync"
 )
 
@@ -23,24 +25,26 @@ func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
 
 	c.mu.Lock()
 
-	var res *models.User
+	var user *models.User
 
 	elem, exist := c.elements[key]
 	if exist {
-		freq := c.frequency[key]
+		user, err = utils.ConvertAnytoUser(elem.Value)
 
-		c.frequency[key]++
+		freq := c.frequency[key]
 
 		c.list[freq].Remove(elem)
 
-		l, ok := c.list[freq+1]
+		_, ok := c.list[freq+1]
 		if !ok {
-			newList := list.New()
-			c.list[freq+1] = newList
-			l = newList
+			c.list[freq+1] = list.New()
 		}
 
-		l.PushFront(elem)
+		newElem := c.list[freq+1].PushFront(user)
+
+		c.elements[key] = newElem
+
+		c.frequency[key] += 1
 
 		minFreq := c.frequency[key]
 		for _, e := range c.frequency {
@@ -48,17 +52,13 @@ func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
 				minFreq = e
 			}
 		}
-		c.minFrequency = minFreq
 
-		res, ok = elem.Value.(*models.User)
-		if !ok {
-			res = nil
-			err = errors.New("failed to convert any to User{}")
-		}
+		c.minFrequency = minFreq
 	}
 
 	c.mu.Unlock()
 
+	fmt.Println()
 	ch <- struct{}{}
 
 	select {
@@ -66,7 +66,7 @@ func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
 		return nil, ctx.Err()
 	case <-ch:
 		if exist {
-			return res.Value, err
+			return user.Value, err
 		}
 
 		return nil, errors.New("not found")
@@ -75,55 +75,49 @@ func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
 
 func (c *LFUCache) Set(ctx context.Context, key string, value any) error {
 	ch := make(chan struct{}, 1)
+	var user *models.User
 	var err error
 
 	c.mu.Lock()
 
-	elem, ok := c.elements[key]
-	if ok {
-		user, ok := elem.Value.(*models.User)
-		if !ok {
-			err = errors.New("failed to convert any to User{}")
-		}
-		user.Value = value
-		freq := c.frequency[key]
-		c.list[freq].Remove(elem)
-		c.list[freq+1].PushFront(elem)
+	elem, exist := c.elements[key]
+	if exist {
+		user, err = utils.ConvertAnytoUser(elem.Value)
 
-		minFreq := c.frequency[key]
-		for _, e := range c.frequency {
-			if e < minFreq {
-				minFreq = e
-			}
-		}
-		c.minFrequency = minFreq
+		user.Value = value
+
+		freq := c.frequency[key]
+
+		c.list[freq].Remove(elem)
+		c.elements[key] = c.list[1].PushFront(&user)
+
+		c.minFrequency = 1
 	}
 
 	if len(c.elements) >= c.capacity {
 		old := c.list[c.minFrequency].Back()
 		if old != nil {
-			c.list[c.minFrequency].Remove(old)
-			delete(c.list, c.minFrequency)
-			user, ok := old.Value.(*models.User)
+			user, err = utils.ConvertAnytoUser(old.Value)
 
-			if !ok {
-				err = errors.New("failed to convert any to User{}")
-			}
-
-			delete(c.frequency, user.Key)
 			delete(c.elements, user.Key)
+			delete(c.frequency, user.Key)
+			c.list[c.minFrequency].Remove(old)
 		}
 	}
 
-	newList := list.New()
-	c.list[1] = newList
+	_, ok := c.list[1]
+	if !ok {
+		newList := list.New()
+		c.list[1] = newList
+	}
 
-	newElem := newList.PushFront(&models.User{Key: key, Value: value})
+	newElem := c.list[1].PushFront(&models.User{Key: key, Value: value})
 	c.elements[key] = newElem
 	c.frequency[key] = 1
 
 	c.mu.Unlock()
 
+	fmt.Println()
 	ch <- struct{}{}
 
 	select {

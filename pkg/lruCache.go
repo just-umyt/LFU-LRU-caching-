@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"homework_4/internal/models"
+	"homework_4/internal/utils"
 	"sync"
 )
 
@@ -17,16 +18,14 @@ type LRUCache struct {
 
 func (c *LRUCache) Get(ctx context.Context, key string) (any, error) {
 	ch := make(chan struct{}, 1)
+	var user *models.User
 	var err error
 
 	c.mu.Lock()
 
 	elem, exist := c.elements[key]
 
-	user, ok := elem.Value.(*models.User)
-	if !ok {
-		err = errors.New("failed to convert any to User{}")
-	}
+	user, err = utils.ConvertAnytoUser(elem.Value)
 
 	c.mu.Unlock()
 
@@ -48,15 +47,13 @@ func (c *LRUCache) Get(ctx context.Context, key string) (any, error) {
 
 func (c *LRUCache) Set(ctx context.Context, key string, value any) error {
 	ch := make(chan struct{}, 1)
+	var user *models.User
 	var err error
 
 	c.mu.Lock()
 
 	if elem, exist := c.elements[key]; exist {
-		user, ok := elem.Value.(*models.User)
-		if !ok {
-			err = errors.New("failed to convert any to User{}")
-		}
+		user, err = utils.ConvertAnytoUser(elem.Value)
 		user.Value = value
 
 		c.lists.MoveToFront(elem)
@@ -65,10 +62,7 @@ func (c *LRUCache) Set(ctx context.Context, key string, value any) error {
 	if len(c.elements) >= c.capacity {
 		old := c.lists.Back()
 		if old != nil {
-			user, ok := old.Value.(*models.User)
-			if !ok {
-				err = errors.New("failed to convert any to User{}")
-			}
+			user, err = utils.ConvertAnytoUser(old.Value)
 
 			delete(c.elements, user.Key)
 			c.lists.Remove(old)

@@ -2,6 +2,7 @@ package utils
 
 import (
 	"encoding/json"
+	"errors"
 	"homework_4/internal/models"
 	"log"
 	"net/http"
@@ -31,4 +32,14 @@ func SuccesResponse(w http.ResponseWriter, msg any) {
 	if err != nil {
 		log.Println(err)
 	}
+}
+
+func ConvertAnytoUser(a any) (*models.User, error) {
+	user, ok := a.(*models.User)
+	if !ok {
+		log.Println("converting fail")
+		return nil, errors.New("failed to convert any to User{}")
+	}
+
+	return user, nil
 }
