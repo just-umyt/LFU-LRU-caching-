@@ -25,12 +25,11 @@ func (c *LRUCache) Get(ctx context.Context, key string) (any, error) {
 		var err error
 
 		c.mu.Lock()
+		defer c.mu.Unlock()
 
 		elem, exist := c.elements[key]
 
 		user, err = utils.ConvertAnytoUser(elem.Value)
-
-		c.mu.Unlock()
 
 		if exist {
 			c.lists.MoveToFront(elem)
@@ -51,6 +50,7 @@ func (c *LRUCache) Set(ctx context.Context, key string, value any) error {
 		var err error
 
 		c.mu.Lock()
+		defer c.mu.Unlock()
 
 		if elem, exist := c.elements[key]; exist {
 			user, err = utils.ConvertAnytoUser(elem.Value)
@@ -71,7 +71,6 @@ func (c *LRUCache) Set(ctx context.Context, key string, value any) error {
 
 		newElem := c.lists.PushFront(&models.User{Key: key, Value: value})
 		c.elements[key] = newElem
-		c.mu.Unlock()
 
 		return err
 	}

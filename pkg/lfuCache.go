@@ -26,6 +26,7 @@ func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
 		var err error
 
 		c.mu.Lock()
+		defer c.mu.Unlock()
 
 		var user *models.User
 
@@ -56,8 +57,6 @@ func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
 			c.minFrequency = minFreq
 		}
 
-		c.mu.Unlock()
-
 		if exist {
 			return user.Value, err
 		}
@@ -75,6 +74,7 @@ func (c *LFUCache) Set(ctx context.Context, key string, value any) error {
 		var err error
 
 		c.mu.Lock()
+		defer c.mu.Unlock()
 
 		elem, exist := c.elements[key]
 		if exist {
@@ -112,8 +112,6 @@ func (c *LFUCache) Set(ctx context.Context, key string, value any) error {
 		c.elements[key] = newElem
 		c.frequency[key] = 1
 		c.minFrequency = 1
-
-		c.mu.Unlock()
 
 		return err
 	}
