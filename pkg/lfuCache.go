@@ -19,45 +19,45 @@ type LFUCache struct {
 }
 
 func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
-	var err error
-
-	c.mu.Lock()
-
-	var user *models.User
-
-	elem, exist := c.elements[key]
-	if exist {
-		user, err = utils.ConvertAnytoUser(elem.Value)
-
-		freq := c.frequency[key]
-
-		c.list[freq].Remove(elem)
-
-		_, ok := c.list[freq+1]
-		if !ok {
-			c.list[freq+1] = list.New()
-		}
-
-		c.elements[key] = c.list[freq+1].PushFront(user)
-
-		c.frequency[key] += 1
-
-		minFreq := c.frequency[key]
-		for _, e := range c.frequency {
-			if e < minFreq {
-				minFreq = e
-			}
-		}
-
-		c.minFrequency = minFreq
-	}
-
-	c.mu.Unlock()
-
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	default:
+		var err error
+
+		c.mu.Lock()
+
+		var user *models.User
+
+		elem, exist := c.elements[key]
+		if exist {
+			user, err = utils.ConvertAnytoUser(elem.Value)
+
+			freq := c.frequency[key]
+
+			c.list[freq].Remove(elem)
+
+			_, ok := c.list[freq+1]
+			if !ok {
+				c.list[freq+1] = list.New()
+			}
+
+			c.elements[key] = c.list[freq+1].PushFront(user)
+
+			c.frequency[key] += 1
+
+			minFreq := c.frequency[key]
+			for _, e := range c.frequency {
+				if e < minFreq {
+					minFreq = e
+				}
+			}
+
+			c.minFrequency = minFreq
+		}
+
+		c.mu.Unlock()
+
 		if exist {
 			return user.Value, err
 		}
@@ -67,54 +67,54 @@ func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
 }
 
 func (c *LFUCache) Set(ctx context.Context, key string, value any) error {
-	var user *models.User
-	var err error
-
-	c.mu.Lock()
-
-	elem, exist := c.elements[key]
-	if exist {
-		user, err = utils.ConvertAnytoUser(elem.Value)
-
-		user.Value = value
-
-		freq := c.frequency[key]
-
-		c.list[freq].Remove(elem)
-
-		c.elements[key] = c.list[1].PushFront(user)
-
-		c.minFrequency, c.frequency[key] = 1, 1
-	}
-
-	if len(c.elements) >= c.capacity {
-		old := c.list[c.minFrequency].Back()
-		if old != nil {
-			user, err = utils.ConvertAnytoUser(old.Value)
-
-			delete(c.elements, user.Key)
-			delete(c.frequency, user.Key)
-			c.list[c.minFrequency].Remove(old)
-		}
-	}
-
-	_, ok := c.list[1]
-	if !ok {
-		newList := list.New()
-		c.list[1] = newList
-	}
-
-	newElem := c.list[1].PushFront(&models.User{Key: key, Value: value})
-	c.elements[key] = newElem
-	c.frequency[key] = 1
-	c.minFrequency = 1
-
-	c.mu.Unlock()
-
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
 	default:
+		var user *models.User
+		var err error
+
+		c.mu.Lock()
+
+		elem, exist := c.elements[key]
+		if exist {
+			user, err = utils.ConvertAnytoUser(elem.Value)
+
+			user.Value = value
+
+			freq := c.frequency[key]
+
+			c.list[freq].Remove(elem)
+
+			c.elements[key] = c.list[1].PushFront(user)
+
+			c.minFrequency, c.frequency[key] = 1, 1
+		}
+
+		if len(c.elements) >= c.capacity {
+			old := c.list[c.minFrequency].Back()
+			if old != nil {
+				user, err = utils.ConvertAnytoUser(old.Value)
+
+				delete(c.elements, user.Key)
+				delete(c.frequency, user.Key)
+				c.list[c.minFrequency].Remove(old)
+			}
+		}
+
+		_, ok := c.list[1]
+		if !ok {
+			newList := list.New()
+			c.list[1] = newList
+		}
+
+		newElem := c.list[1].PushFront(&models.User{Key: key, Value: value})
+		c.elements[key] = newElem
+		c.frequency[key] = 1
+		c.minFrequency = 1
+
+		c.mu.Unlock()
+
 		return err
 	}
 }
