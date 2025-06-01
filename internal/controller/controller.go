@@ -65,7 +65,3 @@ func (c *Client) Set(w http.ResponseWriter, r *http.Request) {
 
 	utils.SuccesResponse(w, reqBody)
 }
-
-// ["LRUCache, capacity=2", "put, [1, 1]", "put, [2,2]", "get=1", "put, [3,3]", "get=2", "put, [4,4]", "get=1", "get=3", "get=4"]
-
-// Expected result: [null, null, 1, null, not found, null, not found, 3, 4]

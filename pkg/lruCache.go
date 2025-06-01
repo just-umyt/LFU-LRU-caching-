@@ -21,11 +21,11 @@ func (c *LRUCache) Get(ctx context.Context, key string) (any, error) {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	default:
-		var user *models.User
-		var err error
-
 		c.mu.Lock()
 		defer c.mu.Unlock()
+
+		var err error
+		var user *models.User
 
 		elem, exist := c.elements[key]
 
@@ -46,11 +46,11 @@ func (c *LRUCache) Set(ctx context.Context, key string, value any) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	default:
-		var user *models.User
-		var err error
-
 		c.mu.Lock()
 		defer c.mu.Unlock()
+
+		var err error
+		var user *models.User
 
 		if elem, exist := c.elements[key]; exist {
 			user, err = utils.ConvertAnytoUser(elem.Value)

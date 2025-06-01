@@ -23,11 +23,10 @@ func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	default:
-		var err error
-
 		c.mu.Lock()
 		defer c.mu.Unlock()
 
+		var err error
 		var user *models.User
 
 		elem, exist := c.elements[key]
@@ -70,11 +69,11 @@ func (c *LFUCache) Set(ctx context.Context, key string, value any) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	default:
-		var user *models.User
-		var err error
-
 		c.mu.Lock()
 		defer c.mu.Unlock()
+
+		var err error
+		var user *models.User
 
 		elem, exist := c.elements[key]
 		if exist {
