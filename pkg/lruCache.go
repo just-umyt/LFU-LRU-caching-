@@ -17,7 +17,6 @@ type LRUCache struct {
 }
 
 func (c *LRUCache) Get(ctx context.Context, key string) (any, error) {
-	ch := make(chan struct{}, 1)
 	var user *models.User
 	var err error
 
@@ -29,12 +28,10 @@ func (c *LRUCache) Get(ctx context.Context, key string) (any, error) {
 
 	c.mu.Unlock()
 
-	ch <- struct{}{}
-
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
-	case <-ch:
+	default:
 		if exist {
 			c.lists.MoveToFront(elem)
 
@@ -46,7 +43,6 @@ func (c *LRUCache) Get(ctx context.Context, key string) (any, error) {
 }
 
 func (c *LRUCache) Set(ctx context.Context, key string, value any) error {
-	ch := make(chan struct{}, 1)
 	var user *models.User
 	var err error
 
@@ -73,12 +69,10 @@ func (c *LRUCache) Set(ctx context.Context, key string, value any) error {
 	c.elements[key] = newElem
 	c.mu.Unlock()
 
-	ch <- struct{}{}
-
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-ch:
+	default:
 		return err
 	}
 }

@@ -19,7 +19,6 @@ type LFUCache struct {
 }
 
 func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
-	ch := make(chan struct{}, 1)
 	var err error
 
 	c.mu.Lock()
@@ -55,12 +54,10 @@ func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
 
 	c.mu.Unlock()
 
-	ch <- struct{}{}
-
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
-	case <-ch:
+	default:
 		if exist {
 			return user.Value, err
 		}
@@ -70,7 +67,6 @@ func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
 }
 
 func (c *LFUCache) Set(ctx context.Context, key string, value any) error {
-	ch := make(chan struct{}, 1)
 	var user *models.User
 	var err error
 
@@ -115,12 +111,10 @@ func (c *LFUCache) Set(ctx context.Context, key string, value any) error {
 
 	c.mu.Unlock()
 
-	ch <- struct{}{}
-
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-ch:
+	default:
 		return err
 	}
 }
