@@ -39,9 +39,7 @@ func (c *LFUCache) Get(ctx context.Context, key string) (any, error) {
 			c.list[freq+1] = list.New()
 		}
 
-		newElem := c.list[freq+1].PushFront(user)
-
-		c.elements[key] = newElem
+		c.elements[key] = c.list[freq+1].PushFront(user)
 
 		c.frequency[key] += 1
 
@@ -87,9 +85,10 @@ func (c *LFUCache) Set(ctx context.Context, key string, value any) error {
 		freq := c.frequency[key]
 
 		c.list[freq].Remove(elem)
-		c.elements[key] = c.list[1].PushFront(&user)
 
-		c.minFrequency = 1
+		c.elements[key] = c.list[1].PushFront(user)
+
+		c.minFrequency, c.frequency[key] = 1, 1
 	}
 
 	if len(c.elements) >= c.capacity {
