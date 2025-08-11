@@ -1,5 +1,4 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/MQflVkak)
-# Homework 4 — LRU & LFU Cache Server in Go
+# LRU & LFU Cache Server in Go
 
 ## 📌 Goal
 
@@ -48,6 +47,7 @@ type Cache interface {
 ```
 
 You must implement:
+
 - `LRUCache` in `pkg/lruCache.go`
 - `LFUCache` in `pkg/lfuCache.go`
 
@@ -58,6 +58,7 @@ You must implement:
 Your server should expose the following endpoints:
 
 ### `POST /cache/set`
+
 ```json
 {
   "key": "user123",
@@ -68,6 +69,7 @@ Your server should expose the following endpoints:
 ### `GET /cache/get?key=user123` or `GET /cache/key:user123`
 
 Expected output:
+
 ```json
 "John Doe"
 ```
@@ -103,24 +105,4 @@ go run cmd/main.go
 
 ## ❓ Is there any problem?
 
-Please raise an issue or contact your instructor if:
-- You’re unsure how to implement the eviction logic
-- You need sample test cases or hints
-
----
-
-## 🧹 Code Quality
-
-Please **install and run a linter** on your code before submission.
-
-We recommend using [`golangci-lint`](https://golangci-lint.run/welcome/install/) (a popular all-in-one Go linter).
-
-### Run
-```bash
-   golangci-lint run ./...
-```
-
-Make sure your code is free of linting errors and warnings before submitting.
-
----
-Good luck 🚀
+**Please raise an issue or contact with**
